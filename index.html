@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Genesis AI</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: #07070f;
+  color: #e0e0f0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 1rem;
+}
+.app { width: 100%; max-width: 720px; }
+
+/* HEADER */
+.header { text-align: center; margin-bottom: 1.2rem; }
+.header h1 { font-size: 32px; font-weight: 200; letter-spacing: 0.4em; color: #fff; text-transform: uppercase; }
+.header p { font-size: 12px; color: #44446a; margin-top: 4px; letter-spacing: 0.06em; }
+
+/* TABS */
+.tabs { display: flex; gap: 6px; margin-bottom: 1rem; flex-wrap: wrap; }
+.tab {
+  padding: 5px 12px; border-radius: 20px; font-size: 12px; cursor: pointer;
+  border: 1px solid #1e1e35; background: #0e0e1a; color: #6666aa;
+  transition: all 0.2s;
+}
+.tab.active { background: #1a1a3a; border-color: #3a3a7a; color: #aaaaee; }
+.tab:hover { border-color: #3a3a6a; color: #9999cc; }
+
+/* PANELS */
+.panel { display: none; }
+.panel.active { display: block; }
+
+/* KEYS PANEL */
+.keys-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 1rem; }
+.key-row {
+  background: #0e0e1a; border: 1px solid #1e1e35; border-radius: 10px;
+  padding: 8px 12px; display: flex; flex-direction: column; gap: 4px;
+}
+.key-row label { font-size: 10px; color: #44446a; }
+.key-row-inner { display: flex; gap: 6px; align-items: center; }
+.key-row input {
+  flex: 1; background: transparent; border: none; outline: none;
+  font-size: 12px; color: #8888bb; font-family: monospace;
+}
+.key-row input::placeholder { color: #2a2a45; }
+.key-status { font-size: 10px; }
+.key-status.ok { color: #45f7a0; }
+.key-status.err { color: #f74545; }
+.btn-xs {
+  padding: 3px 8px; border-radius: 6px; font-size: 11px; cursor: pointer;
+  border: 1px solid #2a3a7a; background: #111128; color: #8899dd;
+  font-family: inherit; white-space: nowrap; transition: background 0.2s;
+}
+.btn-xs:hover { background: #1a1a35; }
+
+/* SERVICES GRID */
+.services-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 1rem; }
+.service-card {
+  background: #0e0e1a; border: 1px solid #1e1e35; border-radius: 12px;
+  padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  transition: border-color 0.2s; cursor: default;
+}
+.service-card.enabled { border-color: #2a4a2a; }
+.service-card .icon { font-size: 22px; }
+.service-card .sname { font-size: 11px; color: #6666aa; }
+.service-card .sdesc { font-size: 10px; color: #33334a; text-align: center; }
+.service-toggle { display: flex; align-items: center; gap: 4px; }
+.service-toggle input { accent-color: #45f7a0; cursor: pointer; }
+
+/* CHAT */
+.chat-box {
+  background: #0a0a14; border: 1px solid #1a1a2e; border-radius: 16px;
+  height: 260px; overflow-y: auto; padding: 1rem;
+  display: flex; flex-direction: column; gap: 10px; margin-bottom: 0.8rem;
+  scrollbar-width: thin; scrollbar-color: #1a1a30 transparent;
+}
+.chat-box::-webkit-scrollbar { width: 4px; }
+.chat-box::-webkit-scrollbar-thumb { background: #1a1a30; border-radius: 2px; }
+.msg { max-width: 82%; padding: 9px 13px; border-radius: 13px; font-size: 13px; line-height: 1.6; }
+.msg.user { align-self: flex-end; background: #162060; color: #c0d0ff; border-bottom-right-radius: 3px; }
+.msg.assistant { align-self: flex-start; background: #12121e; color: #d0d0ee; border: 1px solid #20203a; border-bottom-left-radius: 3px; }
+.msg.system { align-self: center; background: none; color: #33334a; font-size: 11px; font-style: italic; }
+.msg.tool { align-self: flex-start; background: #0a1a0a; color: #44aa66; border: 1px solid #1a3a1a; border-radius: 10px; font-size: 12px; }
+.typing { display: flex; align-items: center; gap: 5px; padding: 9px 13px; align-self: flex-start; background: #12121e; border: 1px solid #20203a; border-radius: 13px; border-bottom-left-radius: 3px; }
+.dot { width: 5px; height: 5px; background: #4444aa; border-radius: 50%; animation: bounce 1.2s infinite; }
+.dot:nth-child(2) { animation-delay: 0.2s; }
+.dot:nth-child(3) { animation-delay: 0.4s; }
+@keyframes bounce { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-5px)} }
+
+/* ORB */
+.orb-wrap { display: flex; justify-content: center; margin: 1rem 0 0.4rem; }
+.orb {
+  width: 100px; height: 100px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #3a6ff7, #1a1a8c 60%, #080820);
+  box-shadow: 0 0 30px rgba(58,111,247,0.25);
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+  border: none; outline: none; transition: all 0.3s ease;
+}
+.orb:hover { transform: scale(1.04); }
+.orb.listening { background: radial-gradient(circle at 35% 35%, #f74545, #8c1a1a 60%, #200808); box-shadow: 0 0 50px rgba(247,69,69,0.45); animation: orbPulse 1.5s ease-in-out infinite; }
+.orb.speaking { background: radial-gradient(circle at 35% 35%, #45f7a0, #1a8c55 60%, #081a10); box-shadow: 0 0 50px rgba(69,247,160,0.45); animation: orbSpeak 0.8s ease-in-out infinite alternate; }
+.orb.thinking { background: radial-gradient(circle at 35% 35%, #f7c545, #8c6f1a 60%, #1a1408); box-shadow: 0 0 40px rgba(247,197,69,0.35); animation: orbThink 1s linear infinite; }
+@keyframes orbPulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.07)} }
+@keyframes orbSpeak { 0%{transform:scale(1)} 100%{transform:scale(1.05)} }
+@keyframes orbThink { 0%{filter:hue-rotate(0deg)} 100%{filter:hue-rotate(25deg)} }
+.orb svg { width: 32px; height: 32px; pointer-events: none; }
+
+.status { text-align: center; font-size: 12px; color: #44446a; min-height: 18px; margin: 4px 0; }
+.status.active { color: #9999dd; }
+.interim { text-align: center; font-size: 11px; color: #2a2a50; min-height: 16px; margin-bottom: 6px; font-style: italic; }
+
+/* BOTTOM */
+.bottom-row { display: flex; gap: 8px; align-items: center; margin-top: 4px; }
+.text-input {
+  flex: 1; background: #0e0e1a; border: 1px solid #1e1e35; border-radius: 22px;
+  padding: 9px 15px; font-size: 13px; color: #e0e0f0; outline: none; font-family: inherit;
+}
+.text-input:focus { border-color: #33337a; }
+.text-input::placeholder { color: #2a2a45; }
+.send-btn { background: #111128; border: 1px solid #252545; border-radius: 22px; padding: 9px 16px; color: #7777bb; font-size: 15px; cursor: pointer; transition: all 0.2s; }
+.send-btn:hover { background: #1a1a35; color: #9999dd; }
+
+.mic-perm-btn {
+  display: none; margin: 6px auto 0; padding: 8px 20px;
+  background: #111130; border: 1px solid #3355cc; border-radius: 20px;
+  color: #aabbff; font-size: 13px; font-family: inherit; cursor: pointer;
+}
+.mic-perm-btn.visible { display: block; }
+
+/* NOTES */
+.notes-area { width: 100%; background: #0e0e1a; border: 1px solid #1e1e35; border-radius: 12px; padding: 10px 14px; font-size: 13px; color: #c0c0e0; font-family: inherit; resize: vertical; min-height: 120px; outline: none; }
+.notes-controls { display: flex; gap: 8px; margin-top: 8px; }
+.btn-sm { padding: 6px 14px; border-radius: 8px; font-size: 12px; cursor: pointer; border: 1px solid #2a3a7a; background: #111128; color: #8899dd; font-family: inherit; transition: background 0.2s; }
+.btn-sm:hover { background: #1a1a38; }
+.btn-sm.red { border-color: #5a1a1a; color: #dd6666; }
+.btn-sm.red:hover { background: #1a0a0a; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1>Genesis</h1>
+    <p>Голосовой ИИ-ассистент · Скажи «Генезис» чтобы начать</p>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <div class="tab active" onclick="showTab('chat')">💬 Чат</div>
+    <div class="tab" onclick="showTab('services')">⚙️ Сервисы</div>
+    <div class="tab" onclick="showTab('keys')">🔑 Ключи</div>
+    <div class="tab" onclick="showTab('notes')">📝 Заметки</div>
+  </div>
+
+  <!-- CHAT PANEL -->
+  <div class="panel active" id="panel-chat">
+    <div class="chat-box" id="chatBox">
+      <div class="msg system">Скажи «Генезис» чтобы начать диалог</div>
+    </div>
+    <div class="orb-wrap">
+      <button class="orb" id="orb">
+        <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="17" y="6" width="6" height="16" rx="3" fill="white" opacity="0.9"/>
+          <path d="M10 20c0 5.523 4.477 10 10 10s10-4.477 10-10" stroke="white" stroke-width="2" stroke-linecap="round" opacity="0.9"/>
+          <line x1="20" y1="30" x2="20" y2="36" stroke="white" stroke-width="2" stroke-linecap="round" opacity="0.9"/>
+          <line x1="14" y1="36" x2="26" y2="36" stroke="white" stroke-width="2" stroke-linecap="round" opacity="0.9"/>
+        </svg>
+      </button>
+    </div>
+    <div class="status" id="status">Инициализация...</div>
+    <div class="interim" id="interim"></div>
+    <button class="mic-perm-btn" id="permBtn" onclick="requestMicPermission()">🎙️ Разрешить доступ к микрофону</button>
+    <div class="bottom-row">
+      <input type="text" class="text-input" id="textInput" placeholder="Или напечатай сообщение..." />
+      <button class="send-btn" id="sendBtn">↑</button>
+    </div>
+  </div>
+
+  <!-- SERVICES PANEL -->
+  <div class="panel" id="panel-services">
+    <div class="services-grid">
+      <div class="service-card" id="card-weather">
+        <div class="icon">🌤️</div>
+        <div class="sname">Погода</div>
+        <div class="sdesc">Текущая погода и прогноз</div>
+        <label class="service-toggle"><input type="checkbox" id="svc-weather" onchange="saveServices()"> Вкл</label>
+      </div>
+      <div class="service-card" id="card-wiki">
+        <div class="icon">📖</div>
+        <div class="sname">Wikipedia</div>
+        <div class="sdesc">Поиск информации</div>
+        <label class="service-toggle"><input type="checkbox" id="svc-wiki" checked onchange="saveServices()"> Вкл</label>
+      </div>
+      <div class="service-card" id="card-time">
+        <div class="icon">🕐</div>
+        <div class="sname">Время и дата</div>
+        <div class="sdesc">Текущее время</div>
+        <label class="service-toggle"><input type="checkbox" id="svc-time" checked onchange="saveServices()"> Вкл</label>
+      </div>
+      <div class="service-card" id="card-calc">
+        <div class="icon">🧮</div>
+        <div class="sname">Калькулятор</div>
+        <div class="sdesc">Вычисления голосом</div>
+        <label class="service-toggle"><input type="checkbox" id="svc-calc" checked onchange="saveServices()"> Вкл</label>
+      </div>
+      <div class="service-card" id="card-notes">
+        <div class="icon">📝</div>
+        <div class="sname">Заметки</div>
+        <div class="sdesc">Голосовые заметки</div>
+        <label class="service-toggle"><input type="checkbox" id="svc-notes" checked onchange="saveServices()"> Вкл</label>
+      </div>
+      <div class="service-card" id="card-spotify">
+        <div class="icon">🎵</div>
+        <div class="sname">Музыка</div>
+        <div class="sdesc">Открыть на YouTube</div>
+        <label class="service-toggle"><input type="checkbox" id="svc-spotify" checked onchange="saveServices()"> Вкл</label>
+      </div>
+      <div class="service-card" id="card-timer">
+        <div class="icon">⏱️</div>
+        <div class="sname">Таймер</div>
+        <div class="sdesc">Голосовой таймер</div>
+        <label class="service-toggle"><input type="checkbox" id="svc-timer" checked onchange="saveServices()"> Вкл</label>
+      </div>
+      <div class="service-card" id="card-translate">
+        <div class="icon">🌐</div>
+        <div class="sname">Перевод</div>
+        <div class="sdesc">Перевод через Genesis</div>
+        <label class="service-toggle"><input type="checkbox" id="svc-translate" checked onchange="saveServices()"> Вкл</label>
+      </div>
+      <div class="service-card" id="card-voice">
+        <div class="icon">🔊</div>
+        <div class="sname">Озвучка</div>
+        <div class="sdesc">Голосовые ответы</div>
+        <label class="service-toggle"><input type="checkbox" id="svc-voice" checked onchange="saveServices()"> Вкл</label>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+      <label style="font-size:12px;color:#44446a;">Голос:</label>
+      <select id="voiceSelect" style="background:#0e0e1a;border:1px solid #1e1e35;border-radius:8px;padding:5px 8px;font-size:12px;color:#8888bb;outline:none;font-family:inherit;"></select>
+      <label style="font-size:12px;color:#44446a;">Модель:</label>
+      <select id="modelSelect" style="background:#0e0e1a;border:1px solid #1e1e35;border-radius:8px;padding:5px 8px;font-size:12px;color:#8888bb;outline:none;font-family:inherit;">
+        <option value="llama-3.3-70b-versatile" selected>Llama 3.3 70B</option>
+        <option value="llama-3.1-8b-instant">Llama 3.1 8B</option>
+        <option value="mixtral-8x7b-32768">Mixtral 8x7B</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- KEYS PANEL -->
+  <div class="panel" id="panel-keys">
+    <div class="keys-grid">
+      <div class="key-row">
+        <label>Groq API Key (обязательно)</label>
+        <div class="key-row-inner">
+          <input type="password" id="key-groq" placeholder="gsk_..." />
+          <span class="key-status" id="ks-groq"></span>
+          <button class="btn-xs" onclick="saveKey('groq')">💾</button>
+        </div>
+      </div>
+      <div class="key-row">
+        <label>OpenWeatherMap (погода)</label>
+        <div class="key-row-inner">
+          <input type="password" id="key-weather" placeholder="abc123..." />
+          <span class="key-status" id="ks-weather"></span>
+          <button class="btn-xs" onclick="saveKey('weather')">💾</button>
+        </div>
+      </div>
+      <div class="key-row">
+        <label>Telegram Bot Token</label>
+        <div class="key-row-inner">
+          <input type="password" id="key-tg-token" placeholder="123:ABC..." />
+          <span class="key-status" id="ks-tg-token"></span>
+          <button class="btn-xs" onclick="saveKey('tg-token')">💾</button>
+        </div>
+      </div>
+      <div class="key-row">
+        <label>Telegram Chat ID</label>
+        <div class="key-row-inner">
+          <input type="text" id="key-tg-chat" placeholder="-100..." />
+          <span class="key-status" id="ks-tg-chat"></span>
+          <button class="btn-xs" onclick="saveKey('tg-chat')">💾</button>
+        </div>
+      </div>
+    </div>
+    <div style="font-size:11px;color:#33334a;line-height:1.7;">
+      <b style="color:#44446a;">Где получить ключи:</b><br>
+      • Groq: <a href="https://console.groq.com" target="_blank" style="color:#5566aa;">console.groq.com</a> → API Keys (бесплатно)<br>
+      • Погода: <a href="https://openweathermap.org/api" target="_blank" style="color:#5566aa;">openweathermap.org</a> → Free plan<br>
+      • Telegram: создай бота через <a href="https://t.me/BotFather" target="_blank" style="color:#5566aa;">@BotFather</a>, Chat ID через <a href="https://t.me/userinfobot" target="_blank" style="color:#5566aa;">@userinfobot</a>
+    </div>
+  </div>
+
+  <!-- NOTES PANEL -->
+  <div class="panel" id="panel-notes">
+    <textarea class="notes-area" id="notesArea" placeholder="Голосовые заметки появятся здесь...&#10;Скажи «запомни...» или «сделай заметку...»"></textarea>
+    <div class="notes-controls">
+      <button class="btn-sm" onclick="copyNotes()">📋 Копировать</button>
+      <button class="btn-sm" onclick="exportNotes()">💾 Сохранить</button>
+      <button class="btn-sm red" onclick="clearNotes()">🗑️ Очистить</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===================== КЛЮЧИ =====================
+const KEYS = {};
+['groq','weather','tg-token','tg-chat'].forEach(k => {
+  KEYS[k] = localStorage.getItem('genesis_key_' + k) || '';
+  const el = document.getElementById('ks-' + k);
+  if (el && KEYS[k]) { el.textContent = '✓'; el.className = 'key-status ok'; }
+});
+
+function saveKey(name) {
+  const inp = document.getElementById('key-' + name);
+  const st = document.getElementById('ks-' + name);
+  const val = (inp.value || '').replace(/[^\x20-\x7E]/g, '').trim();
+  if (!val) { st.textContent = '!'; st.className = 'key-status err'; return; }
+  KEYS[name] = val;
+  localStorage.setItem('genesis_key_' + name, val);
+  inp.value = '';
+  st.textContent = '✓';
+  st.className = 'key-status ok';
+}
+
+// ===================== СЕРВИСЫ =====================
+function saveServices() {
+  const svcs = {};
+  document.querySelectorAll('[id^="svc-"]').forEach(el => { svcs[el.id] = el.checked; });
+  localStorage.setItem('genesis_services', JSON.stringify(svcs));
+  updateServiceCards();
+}
+function loadServices() {
+  const saved = JSON.parse(localStorage.getItem('genesis_services') || '{}');
+  Object.keys(saved).forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.checked = saved[id];
+  });
+  updateServiceCards();
+}
+function updateServiceCards() {
+  document.querySelectorAll('[id^="svc-"]').forEach(el => {
+    const card = document.getElementById('card-' + el.id.replace('svc-',''));
+    if (card) card.className = 'service-card' + (el.checked ? ' enabled' : '');
+  });
+}
+function svcOn(name) { const el = document.getElementById('svc-' + name); return el && el.checked; }
+loadServices();
+
+// ===================== ТАБЫ =====================
+function showTab(name) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  const tabs = document.querySelectorAll('.tab');
+  const map = { chat: 0, services: 1, keys: 2, notes: 3 };
+  if (map[name] !== undefined) tabs[map[name]].classList.add('active');
+}
+
+// ===================== ГОЛОСА =====================
+let voices = [];
+const voiceSelect = document.getElementById('voiceSelect');
+function loadVoices() {
+  const all = speechSynthesis.getVoices();
+  voices = all.filter(v => v.lang.startsWith('ru'));
+  if (!voices.length) voices = all;
+  voiceSelect.innerHTML = '';
+  voices.forEach((v, i) => {
+    const opt = document.createElement('option');
+    opt.value = i; opt.textContent = v.name;
+    voiceSelect.appendChild(opt);
+  });
+}
+speechSynthesis.onvoiceschanged = loadVoices;
+loadVoices();
+
+// ===================== UI =====================
+const orb = document.getElementById('orb');
+const chatBox = document.getElementById('chatBox');
+const statusEl = document.getElementById('status');
+const interimEl = document.getElementById('interim');
+const textInput = document.getElementById('textInput');
+const sendBtn = document.getElementById('sendBtn');
+const permBtn = document.getElementById('permBtn');
+
+function setStatus(msg, active) {
+  statusEl.textContent = msg;
+  statusEl.className = 'status' + (active ? ' active' : '');
+}
+function addMsg(role, text) {
+  const el = document.createElement('div');
+  el.className = 'msg ' + role;
+  el.textContent = text;
+  chatBox.appendChild(el);
+  chatBox.scrollTop = chatBox.scrollHeight;
+}
+function addTyping() {
+  removeTyping();
+  const el = document.createElement('div');
+  el.className = 'typing'; el.id = 'typingEl';
+  el.innerHTML = '<span class="dot"></span><span class="dot"></span><span class="dot"></span>';
+  chatBox.appendChild(el); chatBox.scrollTop = chatBox.scrollHeight;
+}
+function removeTyping() { const t = document.getElementById('typingEl'); if (t) t.remove(); }
+
+// ===================== СОСТОЯНИЕ =====================
+let history = [];
+let dialogActive = false;
+let silenceTimer = null;
+let isSpeaking = false;
+let isListening = false;
+let micEnabled = true;
+let currentRec = null;
+let blockUntil = 0;
+
+const SILENCE_MS = 60000;
+const WAKE_WORDS = ['генезис','genesis','генезес','генезус','генезыс','женезис','гинезис','генесис','генэзис','гэнэзис'];
+
+function containsWake(text) {
+  const t = text.toLowerCase();
+  return WAKE_WORDS.some(w => t.includes(w));
+}
+function stripWake(text) {
+  let t = text.toLowerCase();
+  WAKE_WORDS.forEach(w => { t = t.split(w).join(''); });
+  return t.replace(/^[\s,.:!?]+/, '').trim();
+}
+function startSilenceTimer() {
+  clearTimeout(silenceTimer);
+  silenceTimer = setTimeout(() => {
+    if (dialogActive) {
+      dialogActive = false;
+      orb.className = 'orb';
+      setStatus('👂 Жду «Генезис»...', false);
+      interimEl.textContent = '';
+      addMsg('system', '💤 Диалог завершён — скажи «Генезис» чтобы начать снова');
+    }
+  }, SILENCE_MS);
+}
+
+// ===================== СЕРВИСЫ-ФУНКЦИИ =====================
+
+// --- Время ---
+function getDateTime() {
+  const now = new Date();
+  const days = ['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
+  const months = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+  return `Сейчас ${now.getHours()}:${String(now.getMinutes()).padStart(2,'0')}, ${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()} года.`;
+}
+
+// --- Погода ---
+async function getWeather(city) {
+  if (!KEYS['weather']) return 'Для погоды нужен ключ OpenWeatherMap. Добавь его во вкладке Ключи.';
+  const url = `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(city || 'Vienna')}&appid=${KEYS['weather']}&units=metric&lang=ru`;
+  try {
+    const r = await fetch(url);
+    const d = await r.json();
+    if (d.cod !== 200) return `Не могу получить погоду для "${city}".`;
+    const desc = d.weather[0].description;
+    const temp = Math.round(d.main.temp);
+    const feels = Math.round(d.main.feels_like);
+    const wind = d.wind.speed;
+    return `В городе ${d.name}: ${desc}, температура ${temp}°C, ощущается как ${feels}°C, ветер ${wind} м/с.`;
+  } catch(e) { return 'Не удалось получить данные о погоде.'; }
+}
+
+// --- Wikipedia ---
+async function searchWiki(query) {
+  const url = `https://ru.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(query)}`;
+  try {
+    const r = await fetch(url);
+    const d = await r.json();
+    if (d.extract) return d.extract.slice(0, 400) + (d.extract.length > 400 ? '...' : '');
+    return `Не нашёл информацию о "${query}" в Википедии.`;
+  } catch(e) { return 'Ошибка при поиске в Википедии.'; }
+}
+
+// --- Калькулятор ---
+function calculate(expr) {
+  try {
+    const clean = expr
+      .replace(/плюс/gi, '+').replace(/минус/gi, '-')
+      .replace(/умножить на/gi, '*').replace(/разделить на/gi, '/')
+      .replace(/в степени/gi, '**').replace(/квадрат/gi, '**2')
+      .replace(/[^0-9+\-*/.() ]/g, '');
+    if (!clean.trim()) return null;
+    const result = Function('"use strict"; return (' + clean + ')')();
+    return isFinite(result) ? `Результат: ${result}` : null;
+  } catch(e) { return null; }
+}
+
+// --- Таймер ---
+let activeTimers = [];
+function setVoiceTimer(seconds, label) {
+  const id = setTimeout(() => {
+    const msg = `Таймер "${label}" завершён!`;
+    addMsg('tool', '⏱️ ' + msg);
+    speak(msg, null);
+  }, seconds * 1000);
+  activeTimers.push(id);
+  return `Таймер на ${label} установлен.`;
+}
+
+function parseTimer(text) {
+  const t = text.toLowerCase();
+  let seconds = 0;
+  const h = t.match(/(\d+)\s*(час|часа|часов)/);
+  const m = t.match(/(\d+)\s*(минут|минуты|минута)/);
+  const s = t.match(/(\d+)\s*(секунд|секунды|секунда)/);
+  if (h) seconds += parseInt(h[1]) * 3600;
+  if (m) seconds += parseInt(m[1]) * 60;
+  if (s) seconds += parseInt(s[1]);
+  return seconds;
+}
+
+// --- Заметки ---
+function addNote(text) {
+  const notes = document.getElementById('notesArea');
+  const now = new Date();
+  const time = `${now.getHours()}:${String(now.getMinutes()).padStart(2,'0')}`;
+  notes.value += (notes.value ? '\n' : '') + `[${time}] ${text}`;
+  localStorage.setItem('genesis_notes', notes.value);
+  return `Заметка сохранена: "${text}"`;
+}
+function copyNotes() { navigator.clipboard.writeText(document.getElementById('notesArea').value); }
+function exportNotes() {
+  const a = document.createElement('a');
+  a.href = 'data:text/plain;charset=utf-8,' + encodeURIComponent(document.getElementById('notesArea').value);
+  a.download = 'genesis-notes.txt'; a.click();
+}
+function clearNotes() { if(confirm('Очистить все заметки?')) { document.getElementById('notesArea').value = ''; localStorage.removeItem('genesis_notes'); } }
+
+// Загрузить заметки
+document.getElementById('notesArea').value = localStorage.getItem('genesis_notes') || '';
+
+// --- Музыка ---
+function openMusic(query) {
+  const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(query + ' music')}`;
+  window.open(url, '_blank');
+  return `Открываю "${query}" на YouTube.`;
+}
+
+// --- Telegram ---
+async function sendTelegram(text) {
+  if (!KEYS['tg-token'] || !KEYS['tg-chat']) return 'Для Telegram нужны Bot Token и Chat ID во вкладке Ключи.';
+  const url = `https://api.telegram.org/bot${KEYS['tg-token']}/sendMessage`;
+  try {
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: KEYS['tg-chat'], text })
+    });
+    const d = await r.json();
+    return d.ok ? 'Сообщение отправлено в Telegram.' : 'Ошибка отправки в Telegram.';
+  } catch(e) { return 'Ошибка соединения с Telegram.'; }
+}
+
+// ===================== КОМАНДЫ =====================
+async function processCommand(text) {
+  const t = text.toLowerCase().trim();
+
+  // Время
+  if (svcOn('time') && (t.includes('который час') || t.includes('сколько времени') || t.includes('какое время') || t.includes('какой день') || t.includes('какая дата') || t.includes('какое сегодня'))) {
+    return { local: getDateTime() };
+  }
+
+  // Погода
+  if (svcOn('weather') && (t.includes('погод') || t.includes('температур') || t.includes('дождь') || t.includes('ветер'))) {
+    const cityMatch = t.match(/погод[а-я]*\s+(?:в|во)\s+([а-яё\s]+)/i);
+    const city = cityMatch ? cityMatch[1].trim() : 'Vienna';
+    addMsg('tool', '🌤️ Получаю погоду...');
+    return { local: await getWeather(city) };
+  }
+
+  // Таймер
+  if (svcOn('timer') && (t.includes('таймер') || t.includes('напомни через') || t.includes('поставь на'))) {
+    const secs = parseTimer(t);
+    if (secs > 0) {
+      const label = secs >= 3600 ? `${Math.round(secs/3600)} ч` : secs >= 60 ? `${Math.round(secs/60)} мин` : `${secs} сек`;
+      return { local: setVoiceTimer(secs, label) };
+    }
+  }
+
+  // Заметки
+  if (svcOn('notes') && (t.startsWith('запомни') || t.startsWith('сделай заметку') || t.startsWith('запиши') || t.startsWith('добавь заметку'))) {
+    const note = text.replace(/^(запомни|сделай заметку|запиши|добавь заметку)[:\s]*/i, '').trim();
+    if (note) return { local: addNote(note) };
+  }
+
+  // Читать заметки
+  if (svcOn('notes') && (t.includes('мои заметки') || t.includes('прочитай заметки') || t.includes('что в заметках'))) {
+    const notes = document.getElementById('notesArea').value;
+    return { local: notes ? 'Твои заметки: ' + notes.slice(-500) : 'Заметок пока нет.' };
+  }
+
+  // Wikipedia
+  if (svcOn('wiki') && (t.startsWith('что такое') || t.startsWith('кто такой') || t.startsWith('кто такая') || t.startsWith('расскажи о') || t.startsWith('найди в википедии') || t.startsWith('что я знаю о'))) {
+    const query = text.replace(/^(что такое|кто такой|кто такая|расскажи о|найди в википедии|что я знаю о)[:\s]*/i, '').trim();
+    if (query) {
+      addMsg('tool', '📖 Ищу в Википедии...');
+      return { local: await searchWiki(query) };
+    }
+  }
+
+  // Музыка
+  if (svcOn('spotify') && (t.includes('включи') || t.includes('поставь') || t.includes('играй')) && (t.includes('музык') || t.includes('песн') || t.includes('трек') || t.includes('группу') || t.includes('исполнител'))) {
+    const query = text.replace(/^(включи|поставь|играй)[:\s]*/i, '').replace(/(музыку|песню|трек|)/gi, '').trim();
+    return { local: openMusic(query || text) };
+  }
+
+  // Telegram
+  if (t.startsWith('отправь в телеграм') || t.startsWith('напиши в телеграм') || t.startsWith('отправь сообщение')) {
+    const msg = text.replace(/^(отправь в телеграм|напиши в телеграм|отправь сообщение)[:\s]*/i, '').trim();
+    if (msg) {
+      addMsg('tool', '📨 Отправляю в Telegram...');
+      return { local: await sendTelegram(msg) };
+    }
+  }
+
+  // Калькулятор
+  if (svcOn('calc')) {
+    const calcMatch = t.match(/(?:посчитай|вычисли|сколько будет|сколько это)[\s:]+(.+)/i);
+    if (calcMatch) {
+      const result = calculate(calcMatch[1]);
+      if (result) return { local: result };
+    }
+  }
+
+  // Перевод
+  if (svcOn('translate') && (t.includes('переведи') || t.includes('перевод') || t.includes('как будет'))) {
+    return { ai: true }; // отправляем в AI
+  }
+
+  return { ai: true }; // всё остальное — в AI
+}
+
+// ===================== РЕЧЬ =====================
+function speak(text, onDone) {
+  // Физически останавливаем микрофон
+  isListening = false;
+  if (currentRec) { try { currentRec.stop(); } catch(e) {} currentRec = null; }
+
+  if (!svcOn('voice')) {
+    isSpeaking = false;
+    if (onDone) onDone();
+    if (micEnabled) setTimeout(micLoop, 300);
+    return;
+  }
+
+  speechSynthesis.cancel();
+  isSpeaking = true;
+  orb.className = 'orb speaking';
+  setStatus('Genesis говорит...', true);
+
+  const utt = new SpeechSynthesisUtterance(text);
+  const vi = parseInt(voiceSelect.value);
+  if (voices[vi]) utt.voice = voices[vi];
+  utt.rate = 1.05;
+
+  const finish = () => {
+    isSpeaking = false;
+    blockUntil = Date.now() + 900; // блокируем 900мс после речи
+    if (onDone) onDone();
+    if (micEnabled) setTimeout(micLoop, 900);
+  };
+  utt.onend = finish;
+  utt.onerror = finish;
+  speechSynthesis.speak(utt);
+}
+
+// ===================== AI =====================
+async function sendToAI(text) {
+  if (!text || !text.trim()) { micLoop(); return; }
+  interimEl.textContent = '';
+  addMsg('user', text);
+  history.push({ role: 'user', content: text });
+  textInput.value = '';
+
+  // Проверяем локальные команды сначала
+  const cmd = await processCommand(text);
+
+  if (cmd.local) {
+    addMsg('assistant', cmd.local);
+    history.push({ role: 'assistant', content: cmd.local });
+    speak(cmd.local, () => {
+      if (dialogActive) { startSilenceTimer(); orb.className = 'orb listening'; setStatus('🎙️ Говори...', true); }
+      else { orb.className = 'orb'; setStatus('👂 Жду «Генезис»...', false); }
+    });
+    return;
+  }
+
+  // Иначе — отправляем в Groq
+  addTyping();
+  orb.className = 'orb thinking';
+  setStatus('Genesis думает...', true);
+
+  if (!KEYS['groq']) {
+    removeTyping();
+    addMsg('system', '❌ Введи Groq API ключ во вкладке Ключи');
+    orb.className = 'orb'; setStatus('Нет ключа');
+    micLoop(); return;
+  }
+
+  try {
+    const sysPrompt = `Ты голосовой ИИ-ассистент по имени Genesis. Отвечай кратко и дружелюбно. Говори на том языке, на котором к тебе обращаются. Сегодня ${new Date().toLocaleDateString('ru-RU')}.`;
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + KEYS['groq'] },
+      body: JSON.stringify({
+        model: document.getElementById('modelSelect').value,
+        messages: [{ role: 'system', content: sysPrompt }, ...history]
+      })
+    });
+    const data = await res.json();
+    removeTyping();
+
+    if (data.error) {
+      addMsg('system', '❌ ' + data.error.message);
+      orb.className = 'orb'; setStatus('Ошибка API');
+      dialogActive = false; micLoop(); return;
+    }
+
+    const reply = data.choices[0].message.content;
+    history.push({ role: 'assistant', content: reply });
+    addMsg('assistant', reply);
+
+    speak(reply, () => {
+      if (dialogActive) { startSilenceTimer(); orb.className = 'orb listening'; setStatus('🎙️ Говори...', true); }
+      else { orb.className = 'orb'; setStatus('👂 Жду «Генезис»...', false); }
+    });
+  } catch(e) {
+    removeTyping();
+    addMsg('system', '❌ Ошибка: ' + e.message);
+    orb.className = 'orb'; setStatus('Ошибка соединения');
+    micLoop();
+  }
+}
+
+// ===================== МИКРОФОН =====================
+function micLoop() {
+  if (!micEnabled || isSpeaking || isListening) return;
+
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { setStatus('⚠️ Используй Chrome!'); return; }
+
+  const rec = new SR();
+  currentRec = rec;
+  rec.lang = 'ru-RU';
+  rec.interimResults = true;
+  rec.continuous = false;
+
+  rec.onstart = () => {
+    isListening = true;
+    if (dialogActive) { orb.className = 'orb listening'; setStatus('🎙️ Говори...', true); }
+    else { orb.className = 'orb'; setStatus('👂 Жду «Генезис»...', false); }
+  };
+
+  rec.onresult = (e) => {
+    if (Date.now() < blockUntil) return; // блокировка после речи
+
+    let interim = '', final = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      if (e.results[i].isFinal) final += e.results[i][0].transcript;
+      else interim += e.results[i][0].transcript;
+    }
+    const heard = final || interim;
+
+    if (!dialogActive) {
+      interimEl.textContent = heard ? '🎤 ' + heard : '';
+      if (containsWake(heard)) {
+        dialogActive = true;
+        startSilenceTimer();
+        interimEl.textContent = '';
+        const cmd = stripWake(heard);
+        if (cmd.length > 1) {
+          rec.stop();
+          sendToAI(cmd);
+        } else {
+          orb.className = 'orb listening';
+          setStatus('🎙️ Говори...', true);
+        }
+      }
+    } else {
+      startSilenceTimer();
+      interimEl.textContent = heard;
+      if (final) {
+        interimEl.textContent = '';
+        rec.stop();
+        sendToAI(final);
+      }
+    }
+  };
+
+  rec.onerror = (e) => {
+    isListening = false;
+    if (e.error === 'not-allowed') {
+      micEnabled = false;
+      setStatus('⚠️ Разреши доступ к микрофону!');
+      permBtn.classList.add('visible');
+    }
+  };
+
+  rec.onend = () => {
+    isListening = false;
+    currentRec = null;
+    if (micEnabled && !isSpeaking) setTimeout(micLoop, 250);
+  };
+
+  try { rec.start(); }
+  catch(e) { isListening = false; currentRec = null; if (micEnabled) setTimeout(micLoop, 500); }
+}
+
+function requestMicPermission() {
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
+    stream.getTracks().forEach(t => t.stop());
+    permBtn.classList.remove('visible');
+    micEnabled = true;
+    setStatus('Микрофон разрешён!', true);
+    setTimeout(micLoop, 300);
+  }).catch(() => setStatus('⚠️ Доступ отклонён'));
+}
+
+orb.addEventListener('click', () => {
+  if (!dialogActive) {
+    dialogActive = true; startSilenceTimer();
+    orb.className = 'orb listening'; setStatus('🎙️ Говори...', true);
+    if (!isListening && !isSpeaking) micLoop();
+  } else {
+    dialogActive = false; clearTimeout(silenceTimer);
+    orb.className = 'orb'; setStatus('👂 Жду «Генезис»...', false);
+  }
+});
+
+function sendText() {
+  const t = textInput.value.trim();
+  if (!t) return;
+  textInput.value = '';
+  dialogActive = true; startSilenceTimer();
+  if (currentRec) { try { currentRec.stop(); } catch(e) {} }
+  sendToAI(t);
+}
+sendBtn.addEventListener('click', sendText);
+textInput.addEventListener('keydown', e => { if (e.key === 'Enter') sendText(); });
+
+window.addEventListener('load', () => { setTimeout(micLoop, 800); });
+</script>
+</body>
+</html>
